@@ -1,0 +1,45 @@
+services:
+
+  # ── Backend: FastAPI + agents + Telegram bot ──────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "sqlite:////app/data/trulycurious.db"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - db_data:/app/data        # SQLite DB + settings persist here
+    ports:
+      - "8000:8000"              # Optional: exposes API directly for debugging
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/mindmap"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Frontend: React (built) served by Nginx ───────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"                  # App accessible at http://localhost
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app_net
+
+volumes:
+  db_data:
+    driver: local
+
+networks:
+  app_net:
+    driver: bridge
